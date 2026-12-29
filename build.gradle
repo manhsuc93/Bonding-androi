@@ -1,6 +1,6 @@
 buildscript {
     dependencies {
-        // Keep the Kotlin Gradle plugin version aligned with the existing source.
+        // Align AGP 9 built-in Kotlin version with LifeStreamer and StreamPack (Kotlin 2.4.10)
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.10'
     }
 }
@@ -12,9 +12,7 @@ plugins {
 android {
     namespace = 'com.dimadesu.bondbunny'
     compileSdk 37
-
     defaultConfig {
-        // Keep the original applicationId so this remains the same Android app identity.
         applicationId "com.dimadesu.bondbunny"
         minSdk 26
         targetSdk 37
@@ -25,40 +23,26 @@ android {
             abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'
         }
     }
-
     signingConfigs {
         release {
-            // Codemagic signing identity takes priority when configured.
-            if (System.getenv("CI") == "true" && System.getenv("CM_KEYSTORE_PATH") != null) {
-                storeFile file(System.getenv("CM_KEYSTORE_PATH"))
-                storePassword System.getenv("CM_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("CM_KEY_ALIAS")
-                keyPassword System.getenv("CM_KEY_PASSWORD")
-            } else {
-                // Optional local signing through keystore.properties.
-                def propsFile = rootProject.file("keystore.properties")
-                if (propsFile.exists()) {
-                    def props = new Properties()
-                    props.load(new FileInputStream(propsFile))
-                    storeFile file(props['storeFile'])
-                    storePassword props['storePassword']
-                    keyAlias props['keyAlias']
-                    keyPassword props['keyPassword']
-                }
+            // Read from keystore.properties file
+            def keystorePropertiesFile = rootProject.file("keystore.properties")
+            if (keystorePropertiesFile.exists()) {
+                def keystoreProperties = new Properties()
+                keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
             }
         }
     }
-
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Release signing is enabled when a keystore is configured.
-            if (System.getenv("CI") == "true" && System.getenv("CM_KEYSTORE_PATH") != null) {
-                signingConfig signingConfigs.release
-            } else if (rootProject.file("keystore.properties").exists()) {
-                signingConfig signingConfigs.release
-            }
+            signingConfig = signingConfigs.release
         }
     }
 
@@ -72,10 +56,11 @@ android {
             useLegacyPackaging = false
         }
     }
-
+    // Enable NDK (needed for ndk.abiFilters in defaultConfig)
     ndkVersion = "29.0.14206865"
 
     lint {
+        // App is English-only; silence i18n hardcoded string warnings
         disable 'HardcodedText', 'SetTextI18n'
     }
 }
@@ -83,19 +68,19 @@ android {
 dependencies {
     implementation 'androidx.core:core:1.20.0'
     implementation project(':srtla-lib')
+
     testImplementation 'junit:junit:4.13.2'
 }
-
-// Create SUCPRO-named copies while preserving Gradle's original output files.
+// Custom APK and AAB output names - create copy so Android Studio can still locate original
 afterEvaluate {
     def appVersionName = android.defaultConfig.versionName
+    def appRootName = rootProject.name
     def projectRootDir = projectDir
     def buildOutputDir = layout.buildDirectory.asFile.get()
     def injectedDir = project.findProperty("android.injected.apk.location")?.toString()
-
     ["debug", "release"].each { buildType ->
         def capBuildType = buildType.capitalize()
-        def apkFileName = "app-${buildType}.apk"
+        def apkFileName = "${appRootName}-${buildType}.apk"
         def newName = "SUCPRO-5G-BONDING-v${appVersionName}-${buildType}.apk"
         def candidates = []
         if (injectedDir != null) {
@@ -105,7 +90,6 @@ afterEvaluate {
         candidates.add(new File(projectRootDir, "${buildType}/${apkFileName}"))
         candidates.add(new File(buildOutputDir, "outputs/apk/${buildType}/${apkFileName}"))
         def uniqueCandidates = candidates.unique()
-
         tasks.named("assemble${capBuildType}").configure {
             doLast {
                 uniqueCandidates.each { originalApk ->
@@ -114,6 +98,27 @@ afterEvaluate {
                         java.nio.file.Files.copy(originalApk.toPath(), newFile.toPath(),
                                 java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                     }
+                }
+            }
+        }
+    }
+    def bundleFileName = "${appRootName}-release.aab"
+    def newBundleName = "SUCPRO-5G-BONDING-v${appVersionName}-release.aab"
+    def bundleCandidates = []
+    if (injectedDir != null) {
+        bundleCandidates.add(new File(injectedDir, "release/${bundleFileName}"))
+        bundleCandidates.add(new File(injectedDir, bundleFileName))
+    }
+    bundleCandidates.add(new File(projectRootDir, "release/${bundleFileName}"))
+    bundleCandidates.add(new File(buildOutputDir, "outputs/bundle/release/${bundleFileName}"))
+    def uniqueBundleCandidates = bundleCandidates.unique()
+    tasks.named("bundleRelease").configure {
+        doLast {
+            uniqueBundleCandidates.each { originalBundle ->
+                if (originalBundle.exists()) {
+                    def newFile = new File(originalBundle.parent, newBundleName)
+                    java.nio.file.Files.copy(originalBundle.toPath(), newFile.toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 }
             }
         }
