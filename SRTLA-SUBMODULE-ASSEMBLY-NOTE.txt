@@ -1,0 +1,13 @@
+SRTLA submodule assembly note
+
+This source archive was assembled from:
+- Bond Bunny source ZIP supplied by the user
+- SRTLA Android-patched source ZIP supplied by the user, named for commit b81ceb604e5d848aa1e6cf2157114f4cf9708b9b
+
+The SRTLA source is placed in Bond Bunny's expected `srtla/` submodule directory so CMake can locate `srtla_send.c`, `common.c`, and `android_compat.h`.
+
+Important:
+- This is source assembly only; it has NOT been built or tested.
+- SRTLA sender is the Android component used by Bond Bunny.
+- The README in this SRTLA fork explicitly says its `srtla_rec` server component is unsupported, no longer under development, and not suitable for production. Do not deploy this receiver for production without a separate maintained receiver.
+- SRTLA is licensed under AGPL-3.0. Preserve its LICENSE and comply with source-disclosure and notice obligations for distributed/modified versions.
