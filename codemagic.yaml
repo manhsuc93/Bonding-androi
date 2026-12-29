@@ -1,17 +1,27 @@
+
 workflows:
   sucpro-android-debug:
-    name: SUCPRO 5G BONDING - Android APK (test)
+    name: SUCPRO 5G BONDING - Android APK (Mac M2)
     max_build_duration: 120
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
+
     environment:
       java: 17
+
     scripts:
       - name: Configure Android SDK
         script: |
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-      - name: Build installable debug APK
+
+      - name: Build SUCPRO Android APK
         script: |
           chmod +x ./gradlew
           ./gradlew --no-daemon clean assembleDebug
+
+      - name: Rename APK
+        script: |
+          mkdir -p output
+          cp build/outputs/apk/debug/*.apk output/SUCPRO-5G-BONDING-debug.apk
+
     artifacts:
-      - build/outputs/apk/debug/*.apk
+      - output/SUCPRO-5G-BONDING-debug.apk
