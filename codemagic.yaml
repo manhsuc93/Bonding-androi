@@ -15,11 +15,10 @@ workflows:
 
       - name: Check project files
         script: |
-          echo "Checking project structure..."
+          set -e
           pwd
           ls -la
           chmod +x ./gradlew
-          echo "Gradle wrapper is ready."
 
       - name: Build Android APK
         script: |
@@ -40,9 +39,8 @@ workflows:
             | head -n 1)
 
           if [ -z "$APK_PATH" ]; then
-            echo "ERROR: Cannot find Android APK."
-            echo "Searching build output directories..."
-            find . -type d -path "*/build/outputs/apk/*"
+            echo "ERROR: Cannot find Android APK"
+            find . -type f -name "*.apk"
             exit 1
           fi
 
@@ -51,15 +49,7 @@ workflows:
           cp "$APK_PATH" \
             artifacts/SUCPRO-5G-BONDING-debug.apk
 
-          echo "APK output:"
           ls -lh artifacts/
 
     artifacts:
       - artifacts/SUCPRO-5G-BONDING-debug.apk
-
-    publishing:
-      email:
-        recipients: []
-        notify:
-          success: false
-          failure: false
